@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { ref, computed, type ComputedRef }  from 'vue'
+import { ref, computed, type ComputedRef, onMounted }  from 'vue'
 
 type Note = {
   id: string,
   noteTitle: string,
   noteDescription: string,
+}
+type NoteApi = {
+  id: string,
+  notetitle: string,
+  notedescription: string,
 }
 const appTitle = ref("FieldNotes")
 const subTitle = ref("Журнал технических замечаний")
@@ -17,6 +22,7 @@ const isDescriptionValid: ComputedRef<boolean> =
   computed(() => noteDescription.value.trim().length > 0)
 const isNoteTitleTouched = ref(false)
 const isNoteDescriptionTouched = ref(false)
+const vueServerStatus = ref("Неизвестно");
 
 function removeNote(id: string){
   notes.value = notes.value.filter(note => note.id !== id)
@@ -29,19 +35,69 @@ function clearInput() {
   isNoteDescriptionTouched.value = false
 }
 
-function addValueToNotes(noteTitle: string, noteDescription: string) {
+async function addValueToNotes(noteTitle: string, noteDescription: string) {
   if (!isDescriptionValid.value || !isTitleValid.value) {
       return
     }
-    const id: string = crypto.randomUUID()
+    const id: string = "From Vue.js"
     const note: Note = {
-    id: id,
-    noteTitle: noteTitle,
-    noteDescription: noteDescription}
-    notes.value.push(note)
-    clearInput()
-
+      id,
+      noteTitle,
+      noteDescription}
+    console.log("Попытка отправки данных на сервер...");
+    const responseData = await sendToBackend(note)
+    console.log("Сервер ответил: ", responseData)
+    const resId: string = responseData.id
+    const resNotetitle: string = responseData.notetitle
+    const resNotedescription: string = responseData.notedescription
+    const toOutput : Note = {
+      id : resId,
+      noteTitle : resNotetitle,
+      noteDescription : resNotedescription
+    }
+    notes.value.push(toOutput)
+    // alert("✅ УСПЕХ! Заметка добавлена в список (проверьте таблицу).")
+    // clearInput()
 }
+
+async function fetchStatus(){
+  const response = await fetch('/api/health')
+  if (!response.ok) {
+    vueServerStatus.value = "Ошибка подключения"
+  }
+  vueServerStatus.value = response.status.toString()
+  // return await response.json() // это данные извне, не «гарантированный TypeScript-тип»
+}
+
+async function sendToBackend(inputValue: Note): Promise<NoteApi>{
+  try{
+    const response = await fetch("/api/notes", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json' // Говорим серверу: "Привет, здесь JSON!"
+      },
+      body: JSON.stringify({
+        id: inputValue.id,
+        notetitle: inputValue.noteTitle ,
+        notedescription: inputValue.noteDescription
+      })
+    });
+
+    if (!response.ok) {
+      // Бросаем ошибку вручную, если статус не 2xx (например, 400 Bad Request)
+      const errorText = await response.text();
+      throw new Error(`Ошибка ${response.status}. Сервер вернул: ${errorText}`);
+    }
+
+    return (await response.json() as NoteApi)
+    // return data
+  } catch (error) {
+      console.error(error)
+      throw new Error(`Ошибка про отсылке: ${error}`);
+    }
+}
+onMounted(() => fetchStatus())
+
 </script>
 
 <template>
@@ -52,6 +108,7 @@ function addValueToNotes(noteTitle: string, noteDescription: string) {
       </div>
       <div>
         <h3 class="header-h3-style">{{ subTitle }}</h3>
+        <p>Соединение с сервером: {{vueServerStatus}}</p>
       </div>
     </div>
     <form class="mainForm" @submit.prevent>
@@ -96,7 +153,6 @@ function addValueToNotes(noteTitle: string, noteDescription: string) {
       </div>
     </form>
   </div>
-
   <br>
   <div class="notesDiv">
     <div class="tableScroll">
@@ -108,6 +164,7 @@ function addValueToNotes(noteTitle: string, noteDescription: string) {
             <th>Действие</th>
           </tr>
         </thead>
+
         <tbody>
         <tr v-for="value in notes" :key="value.id">
           <td>{{value.noteTitle}}</td>
@@ -117,8 +174,10 @@ function addValueToNotes(noteTitle: string, noteDescription: string) {
               data-testid = "deleteButton"
               @click = "removeNote(value.id)">Удалить замечание</button></td>
       </tr>
+
         </tbody>
       </table>
+
     </div>
   </div>
 
@@ -173,7 +232,7 @@ function addValueToNotes(noteTitle: string, noteDescription: string) {
 
   .bottomTable{
     width: 100%;
-    min-width: 750px;
+
     table-layout: fixed;
     border-collapse: collapse
   }
@@ -225,21 +284,11 @@ function addValueToNotes(noteTitle: string, noteDescription: string) {
     text-align: right;
   }
 
-
-  td.align-left {
-    padding: 10px;
-    text-align: left;
-
-  }
-  td.align-right {
-    padding: 10px;
-    text-align: right;
-  }
-
   input{
     box-sizing: border-box;
     border-radius: 5px;
   }
+
   textarea{
     box-sizing: border-box;
     resize: vertical;
@@ -270,8 +319,4 @@ function addValueToNotes(noteTitle: string, noteDescription: string) {
     justify-content: flex-end;
     gap: 10px
   }
-  .minWidthRemoveNoteButton{
-    min-width: 86px;
-  }
-
 </style>
