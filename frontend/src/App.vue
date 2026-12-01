@@ -6,11 +6,11 @@ type Note = {
   noteTitle: string,
   noteDescription: string,
 }
-type NoteApi = {
-  id: string,
-  notetitle: string,
-  notedescription: string,
-}
+// type NoteApi = {
+//   id: string,
+//   notetitle: string,
+//   notedescription: string,
+// }
 const appTitle = ref("FieldNotes")
 const subTitle = ref("Журнал технических замечаний")
 const noteTitle = ref("")
@@ -47,17 +47,17 @@ async function addValueToNotes(noteTitle: string, noteDescription: string) {
     console.log("Попытка отправки данных на сервер...");
     const responseData = await sendToBackend(note)
     console.log("Сервер ответил: ", responseData)
-    const resId: string = responseData.id
-    const resNotetitle: string = responseData.notetitle
-    const resNotedescription: string = responseData.notedescription
+    // const resId: string = responseData.id
+    // const resNotetitle: string = responseData.notetitle
+    // const resNotedescription: string = responseData.notedescription
     const toOutput : Note = {
-      id : resId,
-      noteTitle : resNotetitle,
-      noteDescription : resNotedescription
+      id : note.id,
+      noteTitle : note.noteTitle,
+      noteDescription : note.noteDescription
     }
     notes.value.push(toOutput)
     // alert("✅ УСПЕХ! Заметка добавлена в список (проверьте таблицу).")
-    // clearInput()
+    clearInput()
 }
 
 async function fetchStatus(){
@@ -69,7 +69,7 @@ async function fetchStatus(){
   // return await response.json() // это данные извне, не «гарантированный TypeScript-тип»
 }
 
-async function sendToBackend(inputValue: Note): Promise<NoteApi>{
+async function sendToBackend(inputValue: Note): Promise<Note>{
   try{
     const response = await fetch("/api/notes", {
       method: 'POST',
@@ -89,7 +89,7 @@ async function sendToBackend(inputValue: Note): Promise<NoteApi>{
       throw new Error(`Ошибка ${response.status}. Сервер вернул: ${errorText}`);
     }
 
-    return (await response.json() as NoteApi)
+    return (await response.json() as Note)
     // return data
   } catch (error) {
       console.error(error)
